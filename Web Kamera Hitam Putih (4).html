@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kamera Foto</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f2f0;
+      min-height: 100vh;
+      padding: 2rem 1rem 4rem;
+      display: flex; flex-direction: column; align-items: center; gap: 1.5rem;
+    }
+    h1 { font-size: 22px; font-weight: bold; color: #1a1a1a; }
+    .cam-box {
+      background: #fff; border: 1px solid #ddd; border-radius: 14px;
+      padding: 1.25rem; width: 100%; max-width: 560px;
+      display: flex; flex-direction: column; align-items: center; gap: 1rem;
+    }
+    .cam-frame {
+      position: relative; width: 100%; max-width: 400px; height: 300px;
+      background: #111; border-radius: 10px; overflow: hidden; border: 1px solid #ccc;
+    }
+    #video { width: 100%; height: 100%; object-fit: cover; filter: grayscale(100%); display: none; }
+    .placeholder {
+      width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+      color: #aaa; font-size: 13px; text-align: center; padding: 1rem;
+    }
+    #canvas { display: none; }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .btn {
+      font-family: Arial, sans-serif; font-size: 14px; font-weight: bold;
+      padding: 9px 22px; border: none; border-radius: 8px; cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-green { background: #1a5c2a; color: #fff; }
+    .btn-green:hover { background: #154a22; }
+    .btn-gray { background: #e0e0e0; color: #333; }
+    .btn-gray:hover { background: #ccc; }
+    .btn.hidden { display: none; }
+    #fileInput { display: none; }
+    .error { color: #c0392b; font-size: 13px; text-align: center; display: none; }
+    .status-msg { font-size: 13px; color: #1a5c2a; text-align: center; display: none; font-weight: bold; }
+    .divider {
+      width: 100%; max-width: 560px; display: none;
+      align-items: center; gap: 10px; color: #999; font-size: 12px;
+    }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: #ddd; }
+    .feed { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 1.25rem; }
+    .foto-card {
+      background: #fff; border: 1px solid #ddd; border-radius: 14px;
+      overflow: hidden; display: flex; flex-direction: row;
+      animation: fadeIn 0.35s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .foto-card img {
+      width: 220px; min-width: 220px; height: 165px; object-fit: cover;
+      filter: grayscale(100%); border-right: 1px solid #eee; display: block;
+    }
+    .foto-info { flex: 1; padding: 1rem; display: flex; flex-direction: column; gap: 8px; }
+    .foto-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .foto-nomor {
+      font-size: 11px; font-weight: bold; color: #fff;
+      background: #1a5c2a; border-radius: 20px; padding: 2px 10px;
+    }
+    .foto-time { font-size: 11px; color: #999; }
+    .caption-area {
+      flex: 1; width: 100%; font-family: Arial, sans-serif; font-size: 14px; color: #1a1a1a;
+      border: 1px solid #ddd; border-radius: 7px; padding: 8px 10px;
+      resize: none; min-height: 70px; line-height: 1.5; background: #fafafa;
+      transition: border-color 0.15s;
+    }
+    .caption-area:focus { outline: none; border-color: #1a5c2a; background: #fff; }
+    .caption-area::placeholder { color: #bbb; }
+    .caption-area:read-only { background: #f0f7f2; border-color: #1a5c2a; }
+    .btn-save-caption {
+      font-family: Arial, sans-serif; font-size: 12px; font-weight: bold;
+      padding: 5px 14px; background: #1a5c2a; color: #fff;
+      border: none; border-radius: 6px; cursor: pointer;
+      align-self: flex-end; transition: background 0.15s;
+    }
+    .btn-save-caption:hover { background: #154a22; }
+    .btn-save-caption.hidden { display: none; }
+    .caption-saved { font-size: 12px; color: #1a5c2a; font-weight: bold; display: none; }
+    .loading-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+      display: none; align-items: center; justify-content: center; z-index: 999;
+    }
+    .loading-overlay.show { display: flex; }
+    .loading-box {
+      background: #fff; border-radius: 12px; padding: 1.5rem 2rem;
+      text-align: center; font-family: Arial, sans-serif; font-size: 15px; color: #1a1a1a;
+    }
+    .size-info { font-size: 11px; color: #999; margin-top: 2px; }
+    @media (max-width: 480px) {
+      .foto-card { flex-direction: column; }
+      .foto-card img { width: 100%; min-width: unset; height: 200px; border-right: none; border-bottom: 1px solid #eee; }
+    }
+  </style>
+</head>
+<body>
+
+<h1>📷 Kamera Foto</h1>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-box" id="loadingText">⏳ Memproses foto...</div>
+</div>
+
+<div class="cam-box">
+  <div class="cam-frame">
+    <div class="placeholder" id="placeholder">Klik tombol di bawah untuk membuka kamera</div>
+    <video id="video" autoplay playsinline></video>
+    <canvas id="canvas"></canvas>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-green" id="btnOpen" onclick="bukaKamera()">🎥 Buka Kamera</button>
+    <button class="btn btn-green hidden" id="btnSnap" onclick="ambilFoto()">📸 Ambil Foto</button>
+    <button class="btn btn-gray" onclick="document.getElementById('fileInput').click()">🖼️ Upload dari Galeri</button>
+    <input type="file" id="fileInput" accept="image/*" onchange="uploadGaleri(event)" />
+  </div>
+  <p class="error" id="errorMsg"></p>
+  <p class="status-msg" id="statusMsg"></p>
+</div>
+
+<div class="divider" id="divider">Hasil Foto</div>
+<div class="feed" id="feed"></div>
+
+<script>
+  const SUPABASE_URL = 'https://bgarwoipcnrlulpwcpxb.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_DZII4Zo8uHaee2Dd9ea9fQ_G6zupOQ2';
+  const BUCKET = 'foto';
+  const TABLE  = 'foto';
+
+  // Pengaturan kompresi
+  const MAX_WIDTH  = 1024;  // maks lebar gambar (px)
+  const MAX_HEIGHT = 1024;  // maks tinggi gambar (px)
+  const QUALITY    = 0.75;  // kualitas JPEG 0-1 (0.75 = 75%)
+
+  const video          = document.getElementById('video');
+  const canvas         = document.getElementById('canvas');
+  const btnOpen        = document.getElementById('btnOpen');
+  const btnSnap        = document.getElementById('btnSnap');
+  const placeholder    = document.getElementById('placeholder');
+  const feed           = document.getElementById('feed');
+  const errorMsg       = document.getElementById('errorMsg');
+  const statusMsg      = document.getElementById('statusMsg');
+  const divider        = document.getElementById('divider');
+  const loadingOverlay = document.getElementById('loadingOverlay');
+  const loadingText    = document.getElementById('loadingText');
+
+  let fotoCount = 0;
+
+  window.addEventListener('load', loadFoto);
+
+  // ── Load semua foto dari Supabase ──
+  async function loadFoto() {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}?select=*&order=created_at.desc`, {
+        headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+      });
+      const data = await res.json();
+      if (data && data.length > 0) {
+        divider.style.display = 'flex';
+        fotoCount = data.length;
+        data.forEach((item, i) => {
+          tampilkanKartu(item.url, item.caption, item.waktu, data.length - i, item.id, true);
+        });
+      }
+    } catch (e) {
+      showError('Gagal memuat foto dari server.');
+    }
+  }
+
+  // ── Buka kamera ──
+  async function bukaKamera() {
+    errorMsg.style.display = 'none';
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      video.srcObject = stream;
+      placeholder.style.display = 'none';
+      video.style.display = 'block';
+      btnOpen.classList.add('hidden');
+      btnSnap.classList.remove('hidden');
+    } catch (e) {
+      showError('⚠️ Tidak dapat mengakses kamera. Pastikan izin kamera sudah diberikan.');
+    }
+  }
+
+  // ── Ambil foto dari kamera ──
+  function ambilFoto() {
+    const tmpCanvas = document.createElement('canvas');
+    tmpCanvas.width  = video.videoWidth  || 400;
+    tmpCanvas.height = video.videoHeight || 300;
+    const ctx = tmpCanvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, tmpCanvas.width, tmpCanvas.height);
+    konversiHitamPutih(ctx, tmpCanvas.width, tmpCanvas.height);
+    // Kamera langsung pakai PNG kecil (sudah terkompres saat resize)
+    const resized = resizeCanvas(tmpCanvas);
+    resized.toBlob(blob => prosesBlob(blob, 'kamera'), 'image/jpeg', QUALITY);
+  }
+
+  // ── Upload dari galeri (dengan kompresi) ──
+  function uploadGaleri(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    setLoading(true, '🗜️ Mengompres gambar...');
+
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      const img = new Image();
+      img.onload = function() {
+        // Buat canvas dari gambar asli
+        const tmpCanvas = document.createElement('canvas');
+        tmpCanvas.width  = img.width;
+        tmpCanvas.height = img.height;
+        const ctx = tmpCanvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+
+        // Konversi hitam putih
+        konversiHitamPutih(ctx, tmpCanvas.width, tmpCanvas.height);
+
+        // Resize ke ukuran maks
+        const resized = resizeCanvas(tmpCanvas);
+
+        // Tampilkan info ukuran asli vs sesudah
+        const ukuranAsli = (file.size / 1024).toFixed(0);
+
+        resized.toBlob(blob => {
+          const ukuranBaru = (blob.size / 1024).toFixed(0);
+          console.log(`Ukuran asli: ${ukuranAsli}KB → sesudah: ${ukuranBaru}KB`);
+          setLoading(true, `⏳ Menyimpan foto... (${ukuranAsli}KB → ${ukuranBaru}KB)`);
+          prosesBlob(blob, 'galeri', ukuranAsli, ukuranBaru);
+        }, 'image/jpeg', QUALITY);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  }
+
+  // ── Resize canvas ke MAX_WIDTH x MAX_HEIGHT (pertahankan rasio) ──
+  function resizeCanvas(src) {
+    let w = src.width;
+    let h = src.height;
+
+    if (w > MAX_WIDTH || h > MAX_HEIGHT) {
+      const ratio = Math.min(MAX_WIDTH / w, MAX_HEIGHT / h);
+      w = Math.round(w * ratio);
+      h = Math.round(h * ratio);
+    }
+
+    const dst = document.createElement('canvas');
+    dst.width  = w;
+    dst.height = h;
+    dst.getContext('2d').drawImage(src, 0, 0, w, h);
+    return dst;
+  }
+
+  // ── Konversi hitam putih ──
+  function konversiHitamPutih(ctx, w, h) {
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const avg = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+      data[i] = data[i+1] = data[i+2] = avg;
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+
+  // ── Upload ke Supabase Storage + simpan ke tabel ──
+  async function prosesBlob(blob, sumber, ukuranAsli, ukuranBaru) {
+    setLoading(true, '⏳ Menyimpan foto ke server...');
+    errorMsg.style.display = 'none';
+
+    try {
+      const fileName = `foto_${Date.now()}.jpg`;
+
+      // 1. Upload gambar ke Storage
+      const uploadRes = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${fileName}`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': 'image/jpeg'
+        },
+        body: blob
+      });
+
+      if (!uploadRes.ok) {
+        const err = await uploadRes.text();
+        throw new Error('Gagal upload gambar: ' + err);
+      }
+
+      const imageUrl = `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${fileName}`;
+      const waktu = new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+
+      // 2. Simpan metadata ke tabel
+      const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=representation'
+        },
+        body: JSON.stringify({ url: imageUrl, caption: '', waktu })
+      });
+
+      if (!insertRes.ok) {
+        const err = await insertRes.text();
+        throw new Error('Gagal menyimpan data: ' + err);
+      }
+
+      const rows = await insertRes.json();
+      const id = rows[0].id;
+
+      fotoCount++;
+      divider.style.display = 'flex';
+      tampilkanKartu(imageUrl, '', waktu, fotoCount, id, false, ukuranAsli, ukuranBaru);
+
+      const pesanSize = ukuranAsli ? ` (${ukuranAsli}KB → ${ukuranBaru}KB)` : '';
+      showStatus('✅ Foto berhasil disimpan!' + pesanSize);
+    } catch (e) {
+      showError('❌ ' + e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // ── Tampilkan kartu foto ──
+  function tampilkanKartu(url, caption, waktu, nomor, id, append, ukuranAsli, ukuranBaru) {
+    const card = document.createElement('div');
+    card.className = 'foto-card';
+    const captionId = 'caption-' + id;
+    const savedId   = 'saved-' + id;
+    const btnId     = 'btn-' + id;
+
+    const sizeLabel = ukuranAsli && ukuranBaru
+      ? `<span class="size-info">🗜️ ${ukuranAsli}KB → ${ukuranBaru}KB</span>`
+      : '';
+
+    card.innerHTML = `
+      <img src="${url}" alt="Foto ${nomor}" />
+      <div class="foto-info">
+        <div class="foto-header">
+          <span class="foto-nomor">Foto #${nomor}</span>
+          <span class="foto-time">📅 ${waktu}</span>
+        </div>
+        ${sizeLabel}
+        <textarea class="caption-area" id="${captionId}"
+          placeholder="Tulis catatan / ucapan untuk foto ini..."
+          ${caption ? 'readonly' : ''}>${caption || ''}</textarea>
+        <button class="btn-save-caption ${caption ? 'hidden' : ''}" id="${btnId}"
+          onclick="simpanCaption('${captionId}','${savedId}','${btnId}','${id}')">
+          💾 Simpan Catatan
+        </button>
+        <span class="caption-saved" id="${savedId}" ${caption ? 'style="display:block"' : ''}>
+          ✅ Catatan tersimpan!
+        </span>
+      </div>
+    `;
+
+    if (append) {
+      feed.appendChild(card);
+    } else {
+      feed.insertBefore(card, feed.firstChild);
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  // ── Simpan caption ke Supabase ──
+  async function simpanCaption(captionId, savedId, btnId, id) {
+    const ta    = document.getElementById(captionId);
+    const saved = document.getElementById(savedId);
+    const btn   = document.getElementById(btnId);
+    if (!ta.value.trim()) { ta.focus(); return; }
+
+    btn.textContent = '⏳ Menyimpan...';
+    btn.disabled = true;
+
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}?id=eq.${id}`, {
+        method: 'PATCH',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ caption: ta.value.trim() })
+      });
+      if (!res.ok) throw new Error();
+      ta.readOnly = true;
+      btn.classList.add('hidden');
+      saved.style.display = 'block';
+    } catch (e) {
+      btn.textContent = '💾 Simpan Catatan';
+      btn.disabled = false;
+      showError('❌ Gagal menyimpan catatan.');
+    }
+  }
+
+  function setLoading(show, msg) {
+    if (msg) loadingText.textContent = msg;
+    loadingOverlay.classList.toggle('show', show);
+  }
+
+  function showError(msg) {
+    errorMsg.textContent = msg;
+    errorMsg.style.display = 'block';
+    setTimeout(() => errorMsg.style.display = 'none', 6000);
+  }
+
+  function showStatus(msg) {
+    statusMsg.textContent = msg;
+    statusMsg.style.display = 'block';
+    setTimeout(() => statusMsg.style.display = 'none', 4000);
+  }
+</script>
+</body>
+</html>
